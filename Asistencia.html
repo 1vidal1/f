@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro de Asistencia GPS</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f4f4f4;
+            color: #333;
+            text-align: center;
+            padding: 20px;
+        }
+        .container {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-width: 400px;
+            width: 100%;
+        }
+        h1 {
+            color: #0056b3;
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        input[type="text"] {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        button {
+            background-color: #28a745;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 18px;
+            transition: background-color 0.3s ease;
+        }
+        button:hover {
+            background-color: #218838;
+        }
+        #status {
+            margin-top: 20px;
+            font-weight: bold;
+        }
+        .success {
+            color: green;
+        }
+        .error {
+            color: red;
+        }
+        .loading {
+            color: orange;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Registrar Asistencia</h1>
+        <label for="nombre">Tu Nombre:</label>
+        <input type="text" id="nombre" placeholder="Ej. Juan Pérez" required>
+        <button onclick="registrarAsistencia()">Registrar Entrada</button>
+        <div id="status"></div>
+    </div>
+
+    <script>
+        // ¡IMPORTANTE! Reemplaza esta URL con la URL de tu aplicación web de Google Apps Script
+        const WEB_APP_URL = 'TU_URL_DE_APLICACION_WEB_AQUI'; // Ejemplo: https://script.google.com/macros/s/AKfycbz.../exec
+
+        function registrarAsistencia() {
+            const nombre = document.getElementById('nombre').value.trim();
+            const statusDiv = document.getElementById('status');
+
+            if (!nombre) {
+                statusDiv.className = 'error';
+                statusDiv.textContent = 'Por favor, ingresa tu nombre.';
+                return;
+            }
+
+            statusDiv.className = 'loading';
+            statusDiv.textContent = 'Obteniendo ubicación...';
+            document.querySelector('button').disabled = true; // Deshabilita el botón mientras procesa
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const latitud = position.coords.latitude;
+                        const longitud = position.coords.longitude;
+                        const precision = position.coords.accuracy;
+
+                        const data = {
+                            nombre: nombre,
+                            latitud: latitud,
+                            longitud: longitud,
+                            precision: precision
+                        };
+
+                        fetch(WEB_APP_URL, {
+                            method: 'POST',
+                            mode: 'no-cors', // Importante para Apps Script
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify(data),
+                        })
+                        .then(response => {
+                            // Debido a 'no-cors', la respuesta no se puede leer directamente
+                            // Asumimos éxito si no hay error de red
+                            statusDiv.className = 'success';
+                            statusDiv.textContent = '¡Asistencia registrada con éxito!';
+                            document.getElementById('nombre').value = ''; // Limpiar campo
+                        })
+                        .catch(error => {
+                            console.error('Error al enviar los datos:', error);
+                            statusDiv.className = 'error';
+                            statusDiv.textContent = 'Error al registrar asistencia. Intenta de nuevo.';
+                        })
+                        .finally(() => {
+                            document.querySelector('button').disabled = false; // Habilita el botón
+                        });
+
+                    },
+                    (error) => {
+                        let errorMessage = '';
+                        switch(error.code) {
+                            case error.PERMISSION_DENIED:
+                                errorMessage = 'Permiso de ubicación denegado. Por favor, habilita el GPS.';
+                                break;
+                            case error.POSITION_UNAVAILABLE:
+                                errorMessage = 'Información de ubicación no disponible.';
+                                break;
+                            case error.TIMEOUT:
+                                errorMessage = 'Tiempo de espera agotado al obtener ubicación.';
+                                break;
+                            default:
+                                errorMessage = 'Error desconocido al obtener ubicación.';
+                                break;
+                        }
+                        console.error('Error al obtener ubicación:', error);
+                        statusDiv.className = 'error';
+                        statusDiv.textContent = 'Error GPS: ' + errorMessage;
+                        document.querySelector('button').disabled = false;
+                    },
+                    {
+                        enableHighAccuracy: true, // Solicitar la mayor precisión posible
+                        timeout: 10000,          // Tiempo máximo para obtener la ubicación (10 segundos)
+                        maximumAge: 0            // No usar una ubicación cacheada
+                    }
+                );
+            } else {
+                statusDiv.className = 'error';
+                statusDiv.textContent = 'Tu navegador no soporta geolocalización.';
+                document.querySelector('button').disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
